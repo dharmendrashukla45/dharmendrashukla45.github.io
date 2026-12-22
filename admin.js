@@ -60,7 +60,7 @@ function image(card,node){
  }catch(e){status(e.message)}finally{$('#review').disabled=false}
  }
 }
-const groups={profile:'Profile & portrait',scope:'Corporate & Plant HR',ai:'AI in HR',highlights:'Achievements',experience:'Experience',expertise:'Expertise',education:'Education & skills',certificates:'Certificates',gallery:'Photo gallery',articles:'HR articles',contact:'Contact & LinkedIn',search:'Search & social preview'};
+const groups={profile:'Profile & portrait',resume:'Private Resume',scope:'Corporate & Plant HR',ai:'AI in HR',highlights:'Achievements',experience:'Experience',expertise:'Expertise',education:'Education & skills',certificates:'Certificates',gallery:'Photo gallery',articles:'HR articles',contact:'Contact & LinkedIn',search:'Search & social preview'};
 for(const [k,v] of Object.entries(groups))section.add(new Option(v,k));
 section.onchange=()=>{render();scrollTo(0,0)};
 function editText(card,node,title){
@@ -73,6 +73,45 @@ function editText(card,node,title){
 function render(){
  const id=section.value,root=q('#'+id);area.replaceChildren();
  const card=()=>el(area,'article');
+ if(id==='resume'){
+ const c=card(),store='/repos/'+owner+'/private-resume',name='Dharmendra-Shukla-Resume.pdf',file=store+'/contents/'+name,web='https://github.com/'+owner+'/private-resume';
+ el(c,'small','Owner documents');
+ el(c,'h2','Private resume');
+ el(c,'p','This PDF is separate from your public site. Changes here do not affect the Request Resume form. Previous versions remain in private Git history.');
+ const note=el(c,'p','Checking private access…');note.setAttribute('role','status');
+ const download=button(c,'Download PDF',async()=>work(async()=>{
+ await check();
+ const res=await fetch('https://api.github.com'+file+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json'},cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(60000)});
+ if(!res.ok)throw Error('Could not download PDF.');
+ const blob=await res.blob();await verify(blob);
+ const a=el(c,'a');a.href=URL.createObjectURL(blob.slice(0,blob.size,'application/pdf'));a.download=name;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);note.textContent='Download requested. Check your browser downloads.'
+ }));download.className='primary';
+ const input=el(el(c,'label','Replace with a PDF (up to 5 MB)'),'input');input.type='file';input.accept='application/pdf,.pdf';
+ const replace=button(c,'Replace private PDF',()=>work(async()=>{
+ const f=input.files[0];if(!f)throw Error('Choose a PDF first.');
+ await verify(f);await check();
+ if(!confirm('Replace your private resume with '+f.name+'? This saves immediately without publishing your website.')){note.textContent='Cancelled.';return}
+ const bytes=new Uint8Array(await f.arrayBuffer());let raw='';
+ for(let j=0;j<bytes.length;j+=8192)raw+=String.fromCharCode(...bytes.subarray(j,j+8192));
+ await check();
+ const response=await api(file,{branch:'main',message:'Replace private resume',content:btoa(raw),sha:version});
+ version=response.content.sha;input.value='';note.textContent='Private resume updated.'
+ }));
+ el(c,'p','For in-panel access, select both dharmendrashukla45.github.io and private-resume in your fine-grained GitHub token settings. Contents read and write is needed to replace the PDF. Keep the repository private.');
+ const link=el(c,'a','Open PDF in GitHub ↗');link.href=web+'/blob/main/'+name;link.target='_blank';link.rel='noopener noreferrer';
+ let version;
+ async function verify(f){if(f.size>5000000||await f.slice(0,5).text()!=='%PDF-')throw Error('Choose a valid PDF up to 5 MB.')}
+ async function check(){const info=await api(store);if(info.private!==true||info.owner.login.toLowerCase()!==owner)throw Error('Private storage could not be verified.')}
+ async function work(action){
+ if(busy)return;
+ busy=true;download.disabled=input.disabled=replace.disabled=section.disabled=$('#review').disabled=true;
+ note.textContent='Checking private storage…';
+ try{await action()}catch(e){note.textContent=e.message.includes('Website repository')?'Private resume access unavailable. Use the GitHub link below or check your token permissions.':e.message}
+ finally{busy=false;section.disabled=$('#review').disabled=false;download.disabled=input.disabled=replace.disabled=!version;reset()}
+ }
+ work(async()=>{await check();const items=await api(store+'/contents?ref=main');version=items.find(x=>x.name===name&&x.type==='file')?.sha;if(!version)throw Error('Resume missing. Check the private repository.');note.textContent='Private PDF ready.'});
+ return
+ }
  if(id==='profile'){
  const a=card();image(a,q('figure img'));
  for(const [s,l] of [['main small','Specialisations'],['main p b','Designation'],['main p:first-of-type','Company · Location'],['main p:nth-of-type(2)','Summary'],['figcaption b','Years'],['figcaption','Experience label']])editText(a,q(s),l);
