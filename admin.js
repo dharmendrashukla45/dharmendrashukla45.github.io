@@ -60,7 +60,7 @@ function image(card,node){
  }catch(e){status(e.message)}finally{$('#review').disabled=false}
  }
 }
-const groups={profile:'Profile & portrait',resume:'Private Resume',analytics:'Visitor Analytics',scope:'Corporate & Plant HR',ai:'AI in HR',highlights:'Achievements',experience:'Experience',expertise:'Expertise',education:'Education & skills',certificates:'Certificates',gallery:'Photo gallery',articles:'HR articles',contact:'Contact & LinkedIn',search:'Search & social preview'};
+const groups={profile:'Profile & portrait',resume:'Private Resume',analytics:'Visitor Analytics',history:'Backups & activity',scope:'Corporate & Plant HR',ai:'AI in HR',highlights:'Achievements',experience:'Experience',expertise:'Expertise',education:'Education & skills',certificates:'Certificates',gallery:'Photo gallery',articles:'HR articles',contact:'Contact & LinkedIn',search:'Search & social preview'};
 for(const [k,v] of Object.entries(groups))section.add(new Option(v,k));
 section.onchange=()=>{render();scrollTo(0,0)};
 function editText(card,node,title){
@@ -73,6 +73,14 @@ function editText(card,node,title){
 function render(){
  const id=section.value,root=q('#'+id);area.replaceChildren();
  const card=()=>el(area,'article');
+ if(id==='history'){
+ const c=card(),web='https://github.com/'+owner+'/'+owner+'.github.io/';
+ el(c,'h2','Website history');el(c,'p','Review published edits on GitHub or download a ZIP of the current public files. This excludes your private resume and form replies.');
+ for(const [label,url] of [['View change history','commits/main/'],['Download website ZIP','archive/refs/heads/main.zip']]){
+ const a=el(el(c,'p'),'a',label+' ↗');a.href=web+url;a.target='_blank';a.rel='noopener noreferrer'
+ }
+ return
+ }
  if(id==='analytics'){
  const c=card(),base='https://analytics.google.com/analytics/web/#/a421704520p571351181/';
  el(c,'small','dharmendrashukla.co.in');

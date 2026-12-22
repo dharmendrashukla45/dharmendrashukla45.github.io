@@ -1,5 +1,5 @@
-const shots=[...document.querySelectorAll('.shots button')], box=document.querySelector('#viewer'),picture=box.querySelector('img'),play=box.querySelector('#playPics');
-let i=0,timer,start;
+const originals=[...document.querySelectorAll('.shots button')], box=document.querySelector('#viewer'),picture=box.querySelector('img'),play=box.querySelector('#playPics');
+let shots=originals;let i=0,timer,start;
 function show(n){
  i=(n+shots.length)%shots.length;
  const item=shots[i],img=item.querySelector('img');
@@ -7,7 +7,7 @@ function show(n){
  box.querySelector('div').textContent=(i+1)+' / '+shots.length+' · '+item.querySelector('span').textContent+' · '+img.alt;
 }
 function stop(){clearInterval(timer);timer=null;play.textContent='Slideshow'}
-shots.forEach((b,n)=>b.onclick=()=>{show(n);box.showModal()});
+originals.forEach(b=>b.onclick=()=>{shots=originals.filter(x=>!x.hidden);show(shots.indexOf(b));box.showModal()});
 box.querySelector('#dismiss').onclick=()=>box.close();
 box.onclose=stop;
 play.onclick=()=>{if(timer)return stop();play.textContent='Pause';timer=setInterval(()=>show(i+1),4500)};
