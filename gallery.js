@@ -17,3 +17,7 @@ box.querySelector('#nextPic').onclick=()=>move(1);
 box.onkeydown=e=>{if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
 picture.ontouchstart=e=>start=e.touches.length===1?e.touches[0].clientX:null;
 picture.ontouchend=e=>{if(start==null)return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>50)move(dx<0?1:-1);start=null};
+const menu=document.querySelector('#menu'),links=document.querySelector('nav');
+function toggleMenu(open){links.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu'}
+document.addEventListener('click',e=>toggleMenu(e.target===menu&&!links.classList.contains('open')));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&links.classList.contains('open')){toggleMenu(false);menu.focus()}});
