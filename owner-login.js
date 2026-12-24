@@ -28,6 +28,41 @@ window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
 window.onpagehide=()=>{token='';key.value=''};
 window.onpageshow=e=>{if(e.persisted)logout()};
 $('#exit').onclick=()=>{if(!busy&&(!dirty||confirm('Discard unpublished changes?')))logout()};
+const forgot=$('#forgot'),storageKey='ds-recovery-v1';
+let recovering=false;
+const b64u=a=>btoa(String.fromCharCode(...a)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+forgot.onclick=async()=>{
+ const mail=$('#email');key.value='';
+ if(!mail.reportValidity())return;
+ forgot.disabled=enter.disabled=true;
+ try{
+ const verifier=b64u(crypto.getRandomValues(new Uint8Array(48)));
+ const challenge=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+ localStorage.setItem(storageKey,JSON.stringify({verifier,expires:Date.now()+3600000}));
+ await auth('recover?redirect_to='+encodeURIComponent(location.origin+'/admin.html'),{email:mail.value.trim(),code_challenge:challenge,code_challenge_method:'s256'});
+ status('Check your inbox. Open the latest reset link in this browser on this device. You will also need your authenticator.')
+ }catch(e){status(e.message)}finally{forgot.disabled=enter.disabled=false}
+};
+async function recover(){
+ const params=new URLSearchParams(location.search),code=params.get('code');
+ if(!code&&!location.hash.includes('error='))return;
+ history.replaceState(null,'',location.pathname);
+ enter.disabled=forgot.disabled=true;
+ try{
+ const state=JSON.parse(localStorage.getItem(storageKey)||'null');
+ if(!code||!state||state.expires<Date.now())throw Error('Request a fresh reset email and open it in this browser.');
+ const session=await auth('token?grant_type=pkce',{auth_code:code,code_verifier:state.verifier});
+ localStorage.removeItem(storageKey);
+ if(session.user.id!=='c180426b-2fb4-472f-bbdd-526536d29a77')throw Error('Owner only.');
+ token=session.access_token;
+ const user=await auth('user',null,'GET');
+ const current=user.factors?.find(f=>f.factor_type==='totp'&&f.status==='verified');
+ if(!current)throw Error('A linked authenticator is required.');
+ recovering=true;factor=current.id;reset();$('#creds').hidden=true;$('#mfa').hidden=$('#restart').hidden=false;
+ enter.textContent='Verify authenticator';status('Enter your authenticator code to change your password.');$('#otp').focus()
+ }catch(e){token='';status(e.message)}finally{enter.disabled=forgot.disabled=false}
+}
+recover();
 enter.onclick=async()=>{
  enter.disabled=true;
  try{
@@ -56,6 +91,13 @@ enter.onclick=async()=>{
  const result=await auth(route+'/verify',{challenge_id:challenge.id,code});
  if(!result.access_token)throw Error('Start over to sign in.');
  token=result.access_token;verified=true;$('#secret').textContent='';$('#mfa').hidden=true;enter.textContent='Open dashboard'
+ }
+ if(recovering){
+ if($('#newpass').hidden){$('#newpass').hidden=false;enter.textContent='Save new password';status('Use at least 12 characters.');$('#np').focus();return}
+ const password=$('#np').value;
+ if(password.length<12||password!==$('#repeat').value)throw Error('Enter matching passwords of at least 12 characters.');
+ await auth('user',{password},'PUT');$('#np').value=$('#repeat').value='';
+ await request('/auth/v1/logout?scope=global').catch(()=>{});token='';clearTimeout(timer);$('#newpass').hidden=enter.hidden=true;$('#restart').textContent='Return to sign in';status('Password changed. Sign in with your new password.');return
  }
  status('Checking access…');
  if((await api('/user')).login.toLowerCase()!==owner)throw Error('Only the portfolio owner can sign in.');
@@ -235,6 +277,20 @@ async function save(name,blob,old){
  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return api(path+name,{branch:'main',message:'Update portfolio '+name,sha:old,content:btoa(raw)})
 }
+$('#probe').onclick=async()=>{
+ const report=$('#probeResult');
+ if(dirty||busy){report.textContent='Finish your current edits first.';return}
+ busy=true;$('#probe').disabled=true;
+ try{
+ report.textContent='Checking the current homepage…';
+ const get=()=>api(path+'index.html?ref=main'),before=await get();
+ if(!before.content||before.sha!==sha)throw Error('Reload the dashboard first.');
+ const blob=new Blob([Uint8Array.from(atob(before.content),c=>c.charCodeAt(0))]);
+ const result=await save('index.html',blob,before.sha);
+ if(result.content.sha!==before.sha||(await get()).sha!==before.sha)throw Error('File version changed. Check GitHub.');
+ report.textContent='Publishing verified. The homepage is unchanged.'
+ }catch(e){report.textContent=e.message}finally{busy=false;$('#probe').disabled=false}
+};
 publish.onclick=async()=>{
  if(busy||!dirty||!confirm('Publish these changes publicly? New photos are uploaded first and remain in GitHub history even if the page update fails.'))return;
  busy=true;publish.disabled=$('#back').disabled=true;
@@ -249,4 +305,3 @@ publish.onclick=async()=>{
  finally{busy=false;publish.disabled=!dirty;$('#back').disabled=false}
 }
 })();
-
