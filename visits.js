@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-if(location.origin!=='https://dharmendrashukla.co.in'||window!==top||location.pathname!=='/'&&location.pathname!=='/index.html')return;
+if(location.origin!=='https://dharmendrashukla.co.in'||window!==top||location.pathname!=='/'&&location.pathname!=='/index.html'&&location.pathname!=='/hr-toolkit.html')return;
 const id='G-33YSJTSVWQ',key='ds-analytics-v1',panel=document.getElementById('dsConsent'),settings=document.getElementById('dsPrivacy');
 let active=false,choice;
 try{choice=localStorage.getItem(key)}catch{}
@@ -13,7 +13,18 @@ function start(){
  gtag('js',new Date());
  let ref='';
  try{ref=new URL(document.referrer).origin}catch{}
- gtag('config',id,{page_location:location.origin+'/',page_referrer:ref,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:15552000,cookie_flags:'SameSite=Lax;Secure'});
+ gtag('config',id,{page_location:location.origin+(location.pathname==='/hr-toolkit.html'?location.pathname:'/'),page_referrer:ref,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:15552000,cookie_flags:'SameSite=Lax;Secure'});
+ if(location.pathname==='/hr-toolkit.html'){
+ const logged=new Set();
+ document.getElementById('fields').addEventListener('input',()=>{
+ const i=document.getElementById('tool').selectedIndex;
+ const tool=['shift_coverage','salary_revision','cost_per_hire'][i];
+ if(tool&&!logged.has(tool)&&document.getElementById('value').textContent!=='—'){logged.add(tool);gtag('event','calculator_used',{tool_name:tool})}
+ });
+ document.querySelectorAll('[data-file]').forEach(b=>b.addEventListener('click',()=>{
+ if(['hiring','training','compliance'].includes(b.dataset.file))gtag('event','tracker_download',{tracker_name:b.dataset.file})
+ }));
+ }
  const tag=document.createElement('script');tag.async=true;tag.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(tag);
 }
 function save(v){
